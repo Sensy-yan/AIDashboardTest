@@ -9,8 +9,9 @@ module.exports = {
         NODE_ENV: 'development',
         PORT: '3000',
         DATABASE_URL: 'postgresql://saasuser:saaspass123@localhost:5432/saas_reports',
-        // MiniMax API 配置 (用户通过前端 /api/config 动态注入 key)
-        MINIMAX_BASE_URL: 'https://api.minimax.io/v1',
+        // MiniMax API 配置（已验证可用：base URL 为 api.minimax.chat）
+        MINIMAX_API_KEY: 'sk-api-tYU5GPS4zDKSu8pXNIAlO1C-Yy0FtqIQ0xI3suRpxml85ayC5VLgylvkFE0hJWVdKkzrgHF9B9z2W4NGGWFOqJt8Sh7Ip7F9lMu2yy3fXJD03vHR_b3epAQ',
+        MINIMAX_BASE_URL: 'https://api.minimax.chat/v1',
         AI_MODEL: 'MiniMax-M2.5',
       },
       watch: false,

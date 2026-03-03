@@ -177,7 +177,7 @@ export async function generateReportSpec(userRequest: string): Promise<ReportSpe
   const response = await client.chat.completions.create({
     model,
     messages: [
-      { role: 'system', content: '你是专业的SaaS数据分析师，专门设计数据可视化报表。只返回有效的JSON，不要任何额外文字，不要markdown代码块。' },
+      { role: 'system', content: '你是专业的SaaS数据分析师，专门设计数据可视化报表。只返回有效的JSON，不要任何额外文字，不要markdown代码块，不要思考过程，直接输出JSON对象。' },
       { role: 'user',   content: prompt }
     ],
     temperature: 0.2,
@@ -185,16 +185,24 @@ export async function generateReportSpec(userRequest: string): Promise<ReportSpe
   });
 
   const content = response.choices[0].message.content || '{}';
-  // 清理可能的 markdown 代码块
-  const cleaned = content
+  // 清理：1) 去掉 <think>...</think> 思考标签（MiniMax M2.5特有）
+  //        2) 去掉 markdown 代码块
+  let cleaned = content
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')   // 移除 think 块
     .replace(/```json\s*/gi, '')
     .replace(/```\s*/g, '')
     .trim();
 
+  // 如果清理后为空或非JSON开头，尝试提取第一个 { ... } 块
+  if (!cleaned.startsWith('{')) {
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (match) cleaned = match[0];
+  }
+
   try {
     return JSON.parse(cleaned) as ReportSpec;
   } catch (e) {
-    console.error('[AI] JSON parse error, raw content:', content.substring(0, 800));
+    console.error('[AI] JSON parse error, cleaned content:', cleaned.substring(0, 800));
     throw new Error('AI 返回格式无效，请重试');
   }
 }
@@ -220,5 +228,7 @@ export async function generateInsights(reportTitle: string, data: Record<string,
     max_tokens: 600,
   });
 
-  return response.choices[0].message.content || '';
+  return (response.choices[0].message.content || '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')  // 过滤 MiniMax 思考标签
+    .trim();
 }
