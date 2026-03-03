@@ -360,7 +360,7 @@
 // ══════════════════════════════════════════
 // State
 // ══════════════════════════════════════════
-const S = { charts:{}, currentSpec:null, currentData:null };
+const S = { charts:{}, currentSpec:null, currentData:null, currentSlug:null };
 const COLORS = ['#6366f1','#0ea5e9','#10b981','#f59e0b','#ef4444','#a855f7','#14b8a6','#f97316'];
 
 // ══════════════════════════════════════════
@@ -473,12 +473,13 @@ function renderReport(report, prompt, savedSlug){
 
   // ── Header ──
   const isLive = !!savedSlug;
+  S.currentSlug = savedSlug || null;   // 记录当前报表slug，供刷新用
   document.getElementById('rptHeader').innerHTML=`
     <div class="flex items-start justify-between flex-wrap gap-3">
       <div>
         <div class="report-title">${esc(spec.title)}</div>
         <div class="report-meta">
-          <span><i class="fas fa-clock"></i>${new Date(report.generated_at).toLocaleString('zh-CN')}</span>
+          <span><i class="fas fa-clock"></i>数据时间：${new Date(report.generated_at).toLocaleString('zh-CN')}</span>
           <span><i class="fas fa-chart-bar"></i>${spec.charts?.length||0} 个图表</span>
           ${spec.kpis?`<span><i class="fas fa-tachometer-alt"></i>${spec.kpis.length} 个KPI</span>`:''}
           ${isLive?`<span class="live-badge"><i class="fas fa-circle-dot mr-1"></i>实时数据</span>`:''}
@@ -486,7 +487,10 @@ function renderReport(report, prompt, savedSlug){
       </div>
       <div class="flex gap-2 flex-wrap">
         ${savedSlug
-          ? `<button class="btn-sm" onclick="copyLink('${savedSlug}')"><i class="fas fa-link"></i>复制链接</button>
+          ? `<button class="btn-sm" onclick="refreshReport('${savedSlug}')" style="border-color:rgba(99,102,241,.5);color:#a5b4fc;">
+               <i class="fas fa-sync-alt"></i>刷新数据
+             </button>
+             <button class="btn-sm" onclick="copyLink('${savedSlug}')"><i class="fas fa-link"></i>复制链接</button>
              <button class="btn-sm btn-danger" onclick="deleteReport('${savedSlug}')"><i class="fas fa-trash"></i>删除</button>`
           : `<button class="btn-sm btn-save" id="saveBtn" onclick="saveCurrentReport('${esc(prompt||'')}')">
                <i class="fas fa-bookmark"></i>保存报表
@@ -773,6 +777,21 @@ async function openSavedReport(slug, isDirectLink=false){
   }catch(e){
     hideLoading();
     toast(e.response?.data?.error||'加载失败','error');
+  }
+}
+
+// ★ 刷新当前报表数据（重新查询数据库）
+async function refreshReport(slug){
+  const btn = event?.target?.closest('button');
+  if(btn){ btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin"></i>刷新中...'; }
+  try{
+    const r = await axios.get(`/api/reports/${slug}`,{timeout:60000});
+    const {meta, report} = r.data;
+    renderReport(report, meta.prompt, slug);
+    toast(`数据已刷新（${new Date(report.generated_at).toLocaleString('zh-CN')}）`,'success');
+  }catch(e){
+    toast(e.response?.data?.error||'刷新失败','error');
+    if(btn){ btn.disabled=false; btn.innerHTML='<i class="fas fa-sync-alt"></i>刷新数据'; }
   }
 }
 
